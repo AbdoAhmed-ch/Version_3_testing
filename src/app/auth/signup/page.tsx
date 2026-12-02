@@ -29,6 +29,8 @@ import {
   Sparkles,
 } from "lucide-react"
 import { useTheme } from "@/components/theme-provider"
+import { PhoneNumberInput } from "@/components/auth/PhoneNumberInput"
+import { CountryCode, validateMobileForCountry } from "@/lib/phone-validation"
 
 async function hashPassword(plainPassword: string) {
   const saltRounds = 12
@@ -103,6 +105,8 @@ export default function SignUpPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [level, setLevel] = useState("")
   const [specialization, setSpecialization] = useState("")
+  const [phoneCountry, setPhoneCountry] = useState<CountryCode>("EG")
+  const [phoneSubmitAttempted, setPhoneSubmitAttempted] = useState(false)
 
   const [signupData, setSignupData] = useState({
     username: "", phoneNumber: "", age: "", password: "", confirmPassword: "",
@@ -150,6 +154,9 @@ export default function SignUpPage() {
 
           // OTP disabled - proceed directly to welcome step
           setAuthStep("welcome")
+          setStep(1)
+        } else {
+          setAuthStep("choice")
           setStep(1)
         }
       }
@@ -216,8 +223,22 @@ export default function SignUpPage() {
 
   const handleStepForward = () => {
     if (authStep === "name") {
-      if (!signupData.username.trim()) { setError("Username is required"); return }
-      if (signupData.username.trim().length < 3) { setError("Username must be at least 3 characters"); return }
+      const cleanUsername = signupData.username.trim().replace(/\s+/g, " ")
+      if (!cleanUsername) { setError("Username is required"); return }
+      if (cleanUsername.length < 3) { setError("Username must be at least 3 characters"); return }
+      if (cleanUsername.length > 50) { setError("Username cannot exceed 50 characters"); return }
+      if (/[\x00-\x1F\x7F<>`"';\\]/.test(cleanUsername)) { setError("Username contains unsupported special characters"); return }
+
+      setPhoneSubmitAttempted(true)
+      const phoneCheck = validateMobileForCountry(signupData.phoneNumber, phoneCountry)
+      if (!phoneCheck.valid) {
+        setError(phoneCheck.error || "Please enter a valid mobile number for the selected country")
+        return
+      }
+
+      if (cleanUsername !== signupData.username) {
+        setSignupData((prev) => ({ ...prev, username: cleanUsername }))
+      }
       setError(""); setAuthStep("specialization")
     } else if (authStep === "specialization") {
       if (!specialization) { setError("Please select a specialization"); return }
@@ -229,18 +250,59 @@ export default function SignUpPage() {
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault(); setIsLoading(true); setError("")
+    const cleanUsername = signupData.username.trim().replace(/\s+/g, " ")
+    if (cleanUsername.length < 3 || cleanUsername.length > 50 || /[\x00-\x1F\x7F<>`"';\\]/.test(cleanUsername)) {
+      setError("Please enter a valid username (3–50 characters)"); setIsLoading(false); return
+    }
+    const phoneCheck = validateMobileForCountry(signupData.phoneNumber, phoneCountry)
+    if (!phoneCheck.valid || !phoneCheck.e164) {
+      setPhoneSubmitAttempted(true)
+      setError(phoneCheck.error || "Invalid mobile phone number for the selected country")
+      setIsLoading(false)
+      return
+    }
     if (signupData.password !== signupData.confirmPassword) { setError("Passwords do not match"); setIsLoading(false); return }
     if (signupData.password.length < 6) { setError("Password must be at least 6 characters"); setIsLoading(false); return }
     try {
       const supabase = createBrowserClient()
-      const { data: existingUser } = await supabase.from("chameleons").select("username").eq("username", signupData.username).maybeSingle()
+      const { data: existingUser } = await supabase.from("chameleons").select("username").eq("username", cleanUsername).maybeSingle()
       if (existingUser) { setError("Username already exists"); setIsLoading(false); return }
-      let authUserId: string; const email = googleUserData?.email || `user_${Date.now()}@temp.local`
-      if (googleUserData) { const { data: { user } } = await supabase.auth.getUser(); if (!user) { setError("Authentication error. Please try again."); setIsLoading(false); return }; authUserId = user.id }
-      else { const { data: authData, error: authError } = await supabase.auth.signUp({ email, password: signupData.password }); if (authError || !authData.user) { setError('Failed to create account: ' + (authError?.message || 'Unknown error')); setIsLoading(false); return }; authUserId = authData.user.id }
+      let authUserId: string
+      let accessToken: string | undefined
+      const email = googleUserData?.email || `user_${Date.now()}@temp.local`
+      if (googleUserData) {
+        const { data: { session } } = await supabase.auth.getSession()
+        const { data: { user } } = await supabase.auth.getUser()
+        if (!user) { setError("Authentication error. Please try again."); setIsLoading(false); return }
+        authUserId = user.id
+        accessToken = session?.access_token
+      } else {
+        setError("Please sign in with Google or GitHub before completing registration.")
+        setAuthStep("choice")
+        setIsLoading(false)
+        return
+      }
       const hashedPassword = await hashPassword(signupData.password)
-      const insertData = { username: signupData.username, phone_number: signupData.phoneNumber, pass: hashedPassword, specialization, age: Number.parseInt(signupData.age), current_level: Number.parseInt(level), is_admin: false, is_banned: false, email, profile_image: googleUserData?.picture || "", auth_id: authUserId }
-      const response = await fetch('/api/users/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(insertData) })
+      const insertData = {
+        username: cleanUsername,
+        phone_number: phoneCheck.e164,
+        phone_country: phoneCountry,
+        pass: hashedPassword,
+        specialization,
+        age: Number.parseInt(signupData.age),
+        current_level: Number.parseInt(level),
+        email,
+        profile_image: googleUserData?.picture || "",
+        auth_id: authUserId,
+      }
+      const response = await fetch('/api/users/create', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+        body: JSON.stringify(insertData),
+      })
       if (!response.ok) { const errorData = await response.json(); setError('Failed to create profile: ' + (errorData.error || 'Unknown error')); setIsLoading(false); return }
       const { data: newUser, error: insertError } = await response.json()
       if (insertError) { setError("Failed to create user profile: " + insertError.message); setIsLoading(false); return }
@@ -571,8 +633,23 @@ export default function SignUpPage() {
                   {authStep === "name" && (
                     <div className="space-y-4 lg:space-y-5 text-left">
                       {error && <div className="flex items-center gap-2 text-red-500 font-bold justify-center bg-red-500/10 p-4 rounded-2xl border border-red-500/20 text-sm"><AlertCircle className="size-5 shrink-0" /> <span className="flex-1">{error}</span></div>}
-                      <div className="space-y-2"><Label className={labelClassName}>Username</Label><Input type="text" placeholder="Enter your username" value={signupData.username} onChange={(e) => setSignupData({ ...signupData, username: e.target.value })} className={inputClassName} required /></div>
-                      <div className="space-y-2"><Label className={labelClassName}>Phone Number</Label><Input type="tel" placeholder="Enter your phone number" value={signupData.phoneNumber} onChange={(e) => setSignupData({ ...signupData, phoneNumber: e.target.value })} className={inputClassName} required /></div>
+                      <div className="space-y-2"><Label className={labelClassName}>Username</Label><Input type="text" maxLength={50} placeholder="Enter your username" value={signupData.username} onChange={(e) => { setSignupData({ ...signupData, username: e.target.value }); if (error) setError("") }} className={inputClassName} required /></div>
+                      <PhoneNumberInput
+                        id="signup-phone-number"
+                        label="Mobile Number"
+                        labelClassName={labelClassName}
+                        countryCode={phoneCountry}
+                        value={signupData.phoneNumber}
+                        forceShowError={phoneSubmitAttempted}
+                        onCountryChange={(nextCountry) => {
+                          setPhoneCountry(nextCountry)
+                          if (error) setError("")
+                        }}
+                        onChange={(digits) => {
+                          setSignupData((prev) => ({ ...prev, phoneNumber: digits }))
+                          if (error) setError("")
+                        }}
+                      />
                       <button type="submit" className="flex items-center justify-center gap-3 w-full p-4 lg:p-5 rounded-[24px] lg:rounded-[32px] bg-foreground text-background hover:scale-[1.02] transition-all font-black italic tracking-tighter text-lg lg:text-xl mt-6">Continue <ArrowRight className="size-5" /></button>
                       <button type="button" onClick={handleStepBack} className="text-neutral-500 hover:text-foreground transition-colors inline-flex items-center gap-2 text-sm font-bold mx-auto block pt-4"><ArrowLeft className="size-4" /> Go back</button>
                     </div>

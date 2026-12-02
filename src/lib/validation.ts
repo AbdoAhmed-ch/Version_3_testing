@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { validateServerPhoneInput } from './phone-validation'
 
 /**
  * Input Validation Schemas
@@ -7,11 +8,40 @@ import { z } from 'zod'
  * All API inputs should be validated against these schemas.
  */
 
+export const ALLOWED_SPECIALIZATIONS = [
+  'Data Science',
+  'Cyber Security',
+  'Artificial Intelligence',
+  'Media Analysis',
+  'Business Analysis',
+  'Health Care',
+] as const
+
+export const BCRYPT_HASH_REGEX = /^\$2[aby]\$(?:0[4-9]|[12]\d|3[01])\$[./A-Za-z0-9]{53}$/
+const CONTROL_CHARS_OR_HTML_REGEX = /[\x00-\x1F\x7F<>`"';\\]/
+
 // Common validators
 export const authIdSchema = z.string().uuid()
 export const emailSchema = z.string().email().max(255)
-export const phoneSchema = z.string().regex(/^\+?[1-9]\d{1,14}$/, 'Invalid phone number format')
-export const usernameSchema = z.string().min(3).max(50).regex(/^[a-zA-Z0-9_-]+$/, 'Username can only contain letters, numbers, dashes and underscores')
+export const phoneSchema = z
+  .string()
+  .min(7, 'Phone number is too short')
+  .max(22, 'Phone number is too long')
+  .regex(/^\+?[0-9]+$/, 'Phone number must contain digits only')
+  .refine(
+    (val) => validateServerPhoneInput({ phoneNumber: val }).valid,
+    'Invalid mobile phone number format for country rules'
+  )
+
+export const usernameSchema = z
+  .string()
+  .trim()
+  .min(3, 'Username must be at least 3 characters')
+  .max(50, 'Username cannot exceed 50 characters')
+  .refine(
+    (val) => !CONTROL_CHARS_OR_HTML_REGEX.test(val) && !detectSQLInjection(val),
+    'Username contains invalid or unsafe characters'
+  )
 
 // Auth schemas
 export const loginSchema = z.object({
@@ -22,10 +52,24 @@ export const loginSchema = z.object({
 export const signupSchema = z.object({
   username: usernameSchema,
   phoneNumber: phoneSchema,
+  phoneCountry: z.string().regex(/^[A-Z]{2}$/, 'Invalid country code').optional(),
   email: emailSchema,
-  specialization: z.string().min(1).max(100),
-  age: z.number().int().min(13).max(120),
-  currentLevel: z.number().int().min(0).max(6),
+  specialization: z.enum(ALLOWED_SPECIALIZATIONS),
+  age: z.number().int().min(16).max(100),
+  currentLevel: z.number().int().min(1).max(4),
+})
+
+export const createUserRequestSchema = z.object({
+  username: usernameSchema,
+  phone_number: z.string().min(1, 'Phone number is required').max(22),
+  phone_country: z.string().regex(/^[A-Za-z]{2}$/, 'Valid 2-letter country code is required').optional(),
+  pass: z.string().regex(BCRYPT_HASH_REGEX, 'Invalid password hash format'),
+  specialization: z.enum(ALLOWED_SPECIALIZATIONS),
+  age: z.number().int().min(16).max(100),
+  current_level: z.number().int().min(1).max(4),
+  email: emailSchema.optional(),
+  profile_image: z.string().max(500).optional(),
+  auth_id: authIdSchema,
 })
 
 export const passwordResetSchema = z.object({
