@@ -84,8 +84,8 @@ export const metadata: Metadata = {
   description:
     "Master your future skills with Chameleon, the ultimate platform for learning and growth With a focus on technology, design, and innovation.",
   icons: {
-    icon: [{ url: "/images/1212.png", sizes: "any" }],
-    apple: "/images/1212.png",
+    icon: [{ url: "/images/1212.jpg", sizes: "any" }],
+    apple: "/images/1212.jpg",
   },
   other: {
     "google-adsense-account": "ca-pub-5932974277970825",
