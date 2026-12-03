@@ -80,7 +80,7 @@ const rockSalt = Rock_Salt({
 });
 
 export const metadata: Metadata = {
-  title: "Chameleon | Future Skills",
+  title: "Chameleon",
   description:
     "Master your future skills with Chameleon, the ultimate platform for learning and growth With a focus on technology, design, and innovation.",
   icons: {
