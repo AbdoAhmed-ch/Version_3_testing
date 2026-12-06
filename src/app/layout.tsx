@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Inter, Roboto_Mono, Rubik, Outfit, Rock_Salt, Cairo, Noto_Sans_Arabic } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
@@ -8,6 +9,7 @@ import { ToastProvider } from "@/components/ToastProvider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ColorThemeProvider } from "@/components/color-theme-provider";
 import Navigation from "@/components/navigation";
+import GoogleTagManager from "@/components/GoogleTagManager";
 import { Toaster } from "@/components/ui/sonner";
 import { MaintenanceGuard } from "@/components/MaintenanceGuard";
 // [PERF] SmoothScrollProvider and NotificationProvider are now lazy-loaded
@@ -128,6 +130,9 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} ${rubik.variable} ${outfit.variable} ${cairo.variable} ${notoSansArabic.variable} ${rockSalt.variable} antialiased font-sans ${!ENABLE_ADS ? "hide-all-ads" : ""
           }`}
       >
+        <Suspense fallback={null}>
+          <GoogleTagManager />
+        </Suspense>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <ColorThemeProvider defaultTheme="default">
             <LazyNotificationProvider>

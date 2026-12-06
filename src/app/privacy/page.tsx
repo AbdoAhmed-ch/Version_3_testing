@@ -134,6 +134,10 @@ export default function PrivacyPolicyPage() {
                 <div className="w-2 h-2 bg-green-400 rounded-full mt-2 flex-shrink-0"></div>
                 <span className="text-foreground/80">File operations you perform through our interface</span>
               </div>
+              <div className="flex items-start gap-3">
+                <div className="w-2 h-2 bg-green-400 rounded-full mt-2 flex-shrink-0"></div>
+                <span className="text-foreground/80">If you opt in, Google Analytics 4 receives page-view, browser/device, and online identifier data. You can change your choice anytime through Privacy settings.</span>
+              </div>
             </div>
           </div>
         </div>
@@ -214,11 +218,11 @@ export default function PrivacyPolicyPage() {
             <div className="space-y-3">
               <div className="flex items-start gap-3">
                 <div className="w-2 h-2 bg-green-400 rounded-full mt-2 flex-shrink-0"></div>
-                <span className="text-foreground/80">Share your personal information with third parties</span>
+                <span className="text-foreground/80">Share your personal information with third parties for advertising. Google Analytics receives limited usage and device data only if you opt in.</span>
               </div>
               <div className="flex items-start gap-3">
                 <div className="w-2 h-2 bg-green-400 rounded-full mt-2 flex-shrink-0"></div>
-                <span className="text-foreground/80">Sell your data to advertisers or other companies</span>
+                <span className="text-foreground/80">Use Google Analytics before you opt in or after you withdraw your consent</span>
               </div>
               <div className="flex items-start gap-3">
                 <div className="w-2 h-2 bg-green-400 rounded-full mt-2 flex-shrink-0"></div>

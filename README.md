@@ -97,6 +97,10 @@ flowchart TB
 
 ---
 
+## Google Analytics via Google Tag Manager
+
+The app loads the `GTM-5LKXSPDH` container only after a visitor accepts analytics cookies. In Google Tag Manager, configure a Google tag with the GA4 Measurement ID `G-5F0R8CEJQ9` to fire on all pages, and a GA4 event tag triggered by the custom `page_view` event for client-side navigation. Map the `page_path`, `page_title`, and `page_location` data-layer variables to the corresponding GA4 event parameters. Disable GA4 enhanced-measurement history-based page views to avoid duplicates. Visitors can reject or change their choice through the Privacy settings button.
+
 ## Key Features & Capabilities
 
 ### 1. Marline AI Assistant & Study Studio
