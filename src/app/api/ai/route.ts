@@ -140,7 +140,9 @@ export async function POST(req: NextRequest) {
                   }
                 })
               });
-              if (ocrRes.ok) {
+              if (!ocrRes.ok) {
+                console.warn(`[Marline OCR] Scanned PDF OCR request failed with status ${ocrRes.status}`);
+              } else {
                 const ocrJson = await ocrRes.json();
                 const transcribed = ocrJson?.candidates?.[0]?.content?.parts?.[0]?.text;
                 if (transcribed && transcribed.trim().length > fileContent.trim().length) {
@@ -188,7 +190,9 @@ export async function POST(req: NextRequest) {
                 }
               })
             });
-            if (ocrRes.ok) {
+            if (!ocrRes.ok) {
+              console.warn(`[Marline OCR] Image OCR request failed with status ${ocrRes.status}`);
+            } else {
               const ocrJson = await ocrRes.json();
               fileContent = ocrJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
             }
@@ -499,8 +503,14 @@ CRITICAL RULES:
       };
 
       try {
+        if (sanitizedContext.trim().length < 60) {
+          // Extraction/OCR produced (almost) no text: fail before spending AI tokens,
+          // with an error that points at the file instead of the model output.
+          console.warn(`[Exam Solver] Extracted text too short (${sanitizedContext.trim().length} chars) for "${metadata.name || 'Exam Paper'}" (${metadata.mimeType || 'unknown type'})`);
+          throw new Error("Could not read any text from this exam file. If it is a scanned PDF or image, please upload a clearer copy.");
+        }
         const examChunks = splitExamIntoQuestionChunks(sanitizedContext);
-        console.log(`[Exam Solver] Processing exam in ${examChunks.length} chunk(s) to solve 100% of questions...`);
+        console.log(`[Exam Solver] Processing exam in ${examChunks.length} chunk(s), ${sanitizedContext.length} chars total, to solve 100% of questions...`);
 
         const allSolvedQuestions: any[] = [];
         let detectedExamTitle = metadata.name || 'Solved Exam';
@@ -546,6 +556,7 @@ CRITICAL RULES:
           }
 
           const chunkQuestions = Array.isArray(parsed) ? parsed : (parsed.questions || []);
+          console.log(`[Exam Solver] Chunk ${i + 1}/${examChunks.length}: input=${chunkText.length} chars, provider=${solverResponse.provider}, model=${solverResponse.model}, rawOutput=${rawContent.length} chars, questions=${chunkQuestions.length}`);
           allSolvedQuestions.push(...chunkQuestions);
         }
 
