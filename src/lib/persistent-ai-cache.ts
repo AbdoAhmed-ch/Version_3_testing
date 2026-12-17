@@ -1,15 +1,20 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import crypto from 'crypto';
 
-const CACHE_DIR = path.join(process.cwd(), '.cache');
+// On Vercel the project directory (/var/task) is not writable, so use the
+// ephemeral /tmp directory there. Locally, keep the cache in the project.
+const CACHE_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'chameleon-ai-cache')
+  : path.join(process.cwd(), '.cache');
 
-// Ensure cache directory exists
-if (!fs.existsSync(CACHE_DIR)) {
+function ensureCacheDir(): boolean {
   try {
     fs.mkdirSync(CACHE_DIR, { recursive: true });
-  } catch (err) {
-    console.error('Failed to create cache directory:', err);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -23,6 +28,7 @@ function getCacheFilePath(fileContent: string, task: string, language: string): 
 }
 
 export async function getCachedAIResult(fileContent: string, task: string, language: string): Promise<any | null> {
+  if (!ensureCacheDir()) return null;
   try {
     const filePath = getCacheFilePath(fileContent, task, language);
     if (fs.existsSync(filePath)) {
@@ -43,6 +49,7 @@ export async function getCachedAIResult(fileContent: string, task: string, langu
 }
 
 export async function setCachedAIResult(fileContent: string, task: string, language: string, data: any): Promise<void> {
+  if (!ensureCacheDir()) return;
   try {
     const filePath = getCacheFilePath(fileContent, task, language);
     const payload = {
