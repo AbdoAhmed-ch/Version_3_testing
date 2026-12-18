@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
     // Find all accounts where deletion is due
     const { data: accountsToDelete, error: fetchError } = (await (supabaseAdmin as any)
       .from("chameleons")
-      .select("user_id, username, email")
+      .select("auth_id, username, email")
       .not("deletion_scheduled_at", "is", null)
       .lte("deletion_scheduled_at", now.toISOString())) as any
 
@@ -59,20 +59,20 @@ export async function GET(request: NextRequest) {
     const results = {
       processed: 0,
       failed: 0,
-      details: [] as { userId: number; username: string; status: string }[]
+      details: [] as { userId: string; username: string; status: string }[]
     }
 
     // Process each account deletion
     for (const account of accountsToDelete) {
       try {
-        console.log(`\n💀 Processing deletion for user ${account.user_id} (${account.username})`)
+        console.log(`\n💀 Processing deletion for user ${account.auth_id} (${account.username})`)
 
         // Step 1: Delete notifications
         console.log("  📣 Deleting notifications...")
         const { error: notifError, count: notifCount } = await supabaseAdmin
           .from("Notifications")
           .delete()
-          .eq("user_id", account.user_id)
+          .eq("auth_id", account.auth_id)
 
         if (notifError) {
           console.error(`  ❌ Failed to delete notifications:`, notifError)
@@ -85,7 +85,7 @@ export async function GET(request: NextRequest) {
         const { error: quizError, count: quizCount } = await supabaseAdmin
           .from("quiz_data")
           .delete()
-          .eq("user_id", account.user_id)
+          .eq("auth_id", account.auth_id)
 
         if (quizError) {
           console.error(`  ❌ Failed to delete quiz data:`, quizError)
@@ -98,13 +98,13 @@ export async function GET(request: NextRequest) {
         const { error: accountError } = await supabaseAdmin
           .from("chameleons")
           .delete()
-          .eq("user_id", account.user_id)
+          .eq("auth_id", account.auth_id)
 
         if (accountError) {
           console.error(`  ❌ Failed to delete account:`, accountError)
           results.failed++
           results.details.push({
-            userId: account.user_id,
+            userId: account.auth_id,
             username: account.username,
             status: `Failed: ${accountError.message}`
           })
@@ -112,17 +112,17 @@ export async function GET(request: NextRequest) {
           console.log(`  ✅ Account deleted successfully`)
           results.processed++
           results.details.push({
-            userId: account.user_id,
+            userId: account.auth_id,
             username: account.username,
             status: "Deleted successfully. Goodbye! 👋"
           })
         }
 
       } catch (error) {
-        console.error(`Error processing deletion for user ${account.user_id}:`, error)
+        console.error(`Error processing deletion for user ${account.auth_id}:`, error)
         results.failed++
         results.details.push({
-          userId: account.user_id,
+          userId: account.auth_id,
           username: account.username,
           status: `Error: ${error}`
         })

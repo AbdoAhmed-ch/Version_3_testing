@@ -21,7 +21,7 @@ import { motion, AnimatePresence } from "framer-motion"
 import { createClient } from "@/lib/supabase/client"
 
 interface DeleteAccountDialogProps {
-  userId: number
+  userId: string
   username: string
   quizCount: number
   deletionScheduledAt?: string | null
@@ -100,7 +100,7 @@ export function DeleteAccountDialog({
           const { count, error } = await supabase
             .from("quiz_data")
             .select("*", { count: "exact", head: true })
-            .eq("user_id", userId)
+            .eq("auth_id", userId)
           
           if (!error && count !== null) {
             setActualQuizCount(count)

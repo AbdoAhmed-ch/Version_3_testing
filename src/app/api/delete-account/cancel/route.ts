@@ -33,10 +33,10 @@ export async function POST(request: NextRequest) {
 
     const supabaseAdmin = createAdminClient()
 
-    // Retrieve user record to get numeric user_id and verify identity
+    // Retrieve user record to verify identity
     const { data: userRecord, error: userFetchError } = await (supabaseAdmin
       .from("chameleons") as any)
-      .select("user_id, auth_id, email")
+      .select("auth_id, email")
       .eq("auth_id", session.auth_id)
       .single()
 
@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
 
     // Optional payload verification
     const body = await request.json().catch(() => ({}))
-    if (body.userId && Number(body.userId) !== Number(userRecord.user_id)) {
+    if (body.userId && String(body.userId) !== session.auth_id) {
       return NextResponse.json(
         { error: "Forbidden. You cannot cancel deletion for another user." },
         { status: 403 }
@@ -76,7 +76,6 @@ export async function POST(request: NextRequest) {
     await (supabaseAdmin
       .from("Notifications") as any)
       .insert({
-        user_id: userRecord.user_id,
         auth_id: session.auth_id,
         title: "Welcome Back! 🎉",
         provider: "System",

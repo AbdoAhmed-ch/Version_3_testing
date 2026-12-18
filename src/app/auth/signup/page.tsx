@@ -315,7 +315,7 @@ export default function SignUpPage() {
         }
         sessionStorage.removeItem('chameleon_user_cache');
         setAuthStep("complete"); 
-        window.dispatchEvent(new CustomEvent('userLoggedIn', { detail: { userId: newUser.user_id } })); 
+        window.dispatchEvent(new CustomEvent('userLoggedIn', { detail: { userId: newUser.auth_id } })); 
         addToast(`Welcome, ${newUser.username}!`, "success"); 
         setTimeout(() => router.push("/"), 2000) 
       }
