@@ -74,6 +74,17 @@ export function DeleteAccountDialog({
   const [actualQuizCount, setActualQuizCount] = useState<number | null>(null)
   const [isCountLoading, setIsCountLoading] = useState(false)
   const { addToast } = useToast()
+  const [effectiveUserId, setEffectiveUserId] = useState(userId)
+
+  // Legacy callers may pass an undefined numeric user_id; the canonical
+  // identity is the Supabase auth_id, so fall back to the session user.
+  useEffect(() => {
+    if (effectiveUserId) return
+    const supabase = createClient()
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user) setEffectiveUserId(data.user.id)
+    })
+  }, [effectiveUserId])
 
   // Calculate days remaining if deletion is scheduled
   useEffect(() => {
@@ -100,7 +111,7 @@ export function DeleteAccountDialog({
           const { count, error } = await supabase
             .from("quiz_data")
             .select("*", { count: "exact", head: true })
-            .eq("auth_id", userId)
+            .eq("auth_id", effectiveUserId)
           
           if (!error && count !== null) {
             setActualQuizCount(count)
@@ -113,7 +124,7 @@ export function DeleteAccountDialog({
       }
       fetchQuizCount()
     }
-  }, [open, userId])
+  }, [open, effectiveUserId])
 
   const displayQuizCount = actualQuizCount !== null ? actualQuizCount : quizCount
 
@@ -128,7 +139,7 @@ export function DeleteAccountDialog({
       const response = await fetch("/api/delete-account/schedule", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
+        body: JSON.stringify({ userId: effectiveUserId }),
       })
 
       if (!response.ok) {
@@ -163,7 +174,7 @@ export function DeleteAccountDialog({
       const response = await fetch("/api/delete-account/cancel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
+        body: JSON.stringify({ userId: effectiveUserId }),
       })
 
       if (!response.ok) {
