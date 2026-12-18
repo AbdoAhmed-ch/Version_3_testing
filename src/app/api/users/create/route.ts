@@ -289,7 +289,7 @@ export async function POST(request: NextRequest) {
         phone_number: phoneCheck.e164,
         auth_id: validatedData.auth_id,
       })
-      .select('user_id, auth_id, username, phone_number, specialization, age, current_level, status, is_admin, is_banned, created_at, profile_image, email')
+      .select('auth_id, username, phone_number, specialization, age, current_level, status, is_admin, is_banned, created_at, profile_image, email')
       .single()
 
     if (insertError) {
