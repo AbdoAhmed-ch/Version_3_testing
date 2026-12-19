@@ -77,15 +77,36 @@ export async function GET(request: NextRequest) {
     })
     
   } catch (error) {
-    console.error('Error listing public drive files:', error)
     const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred'
-    
-    if (errorMessage.includes('permission') || errorMessage.includes('access')) {
+    const upstreamStatus =
+      (error as { code?: number; response?: { status?: number } })?.code ??
+      (error as { response?: { status?: number } })?.response?.status
+
+    // The API key can only read files shared with "anyone with the link".
+    // A 403/404 here is expected for private course folders: the client
+    // falls back to the authenticated Drive API, so don't log it as an
+    // error. Include the id so a folder that should be public can be found.
+    if (
+      upstreamStatus === 403 ||
+      upstreamStatus === 404 ||
+      errorMessage.includes('permission') ||
+      errorMessage.includes('access')
+    ) {
+      const { searchParams } = new URL(request.url)
+      console.warn(
+        'Public Drive access denied, client will use authenticated fallback:',
+        searchParams.get('fileId') || searchParams.get('folderId') || 'unknown id'
+      )
       return NextResponse.json(
-        { error: 'This content requires authentication. Please contact an administrator.' },
+        {
+          error: 'This content requires authentication. Please contact an administrator.',
+          code: 'requires_auth',
+        },
         { status: 403 }
       )
     }
+
+    console.error('Error listing public drive files:', error)
     
     return NextResponse.json(
       { error: errorMessage },
